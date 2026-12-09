@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FakeTube + FakTok</title>
+<style>
+:root{--bg:#0f0f0f;--panel:#272727;--text:#f1f1f1;--mute:#aaa;--accent:#ff0033}
+body.tt{--bg:#000;--accent:#fe2c55}
+@media (prefers-color-scheme:light){body:not(.tt){--bg:#fff;--panel:#f2f2f2;--text:#0f0f0f;--mute:#606060}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font-family:Roboto,Arial,sans-serif;display:flex;flex-direction:column}
+header{flex:none;display:flex;align-items:center;gap:10px;padding:10px 16px}
+.logo{display:flex;align-items:center;gap:6px;font-weight:700;font-size:20px;white-space:nowrap}
+.logo i{width:30px;height:21px;background:var(--accent);border-radius:6px;position:relative}
+.logo i:after{content:"";position:absolute;left:12px;top:5px;border-left:8px solid #fff;border-top:5.5px solid transparent;border-bottom:5.5px solid transparent}
+body.tt .logo i{border-radius:50%;width:26px;height:26px;background:#111;box-shadow:-2px -2px 0 #25f4ee,2px 2px 0 #fe2c55}
+body.tt .logo i:after{left:10px;top:7px}
+.search{flex:1;max-width:520px;margin:0 auto;display:flex}
+body.tt .search{visibility:hidden}
+.search input{flex:1;min-width:0;padding:9px 16px;border:1px solid #3a3a3a;border-radius:20px;background:transparent;color:var(--text);font-size:15px;outline:none}
+.switch{display:flex;background:var(--panel);border-radius:20px;padding:3px;flex:none}
+body.tt .switch{background:#262626}
+button{font-family:inherit}
+.switch button{border:0;background:transparent;color:var(--text);padding:7px 14px;border-radius:17px;cursor:pointer;font-size:14px;font-weight:600}
+.switch button.on{background:var(--accent);color:#fff}
+.gear{border:0;background:var(--panel);color:var(--text);width:36px;height:36px;border-radius:50%;cursor:pointer;font-size:17px}
+.chips{display:flex;gap:10px;padding:6px 16px 12px;overflow-x:auto;flex:none}
+.chip{white-space:nowrap;padding:7px 14px;border-radius:8px;background:var(--panel);color:var(--text);border:0;font-size:14px;cursor:pointer}
+.chip.on{background:var(--text);color:var(--bg)}
+#yt,#tt,#prof{display:none;flex:1;min-height:0}
+body[data-v=home] #yt{display:block;overflow:auto}
+body[data-v=prof] #prof{display:block;overflow:auto}
+body[data-v=feed] #tt{display:flex;justify-content:center;padding-bottom:8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:24px 16px;padding:8px 16px 40px}
+.card{cursor:pointer}
+.thumb{aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:var(--panel)}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.meta{display:flex;gap:12px;margin-top:12px}
+.av{flex:none;width:36px;height:36px;border-radius:50%;background:var(--panel);display:grid;place-items:center;font-weight:700;font-size:14px}
+.meta h3{margin:0 0 4px;font-size:15px;line-height:1.3;font-weight:500}
+.meta p{margin:0;font-size:13px;color:var(--mute)}
+#watch{position:fixed;inset:0;z-index:10;background:var(--bg);overflow:auto;display:none}
+#watch.open{display:block}
+.wrap{max-width:1100px;margin:0 auto;padding:16px}
+.back,.acts button,.btn{background:var(--panel);color:var(--text);border:0;border-radius:18px;padding:8px 16px;cursor:pointer}
+.btn.pri{background:var(--accent);color:#fff}
+.player{aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#000;margin-top:12px}
+.player iframe{width:100%;height:100%;border:0}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.acts button.on{background:var(--text);color:var(--bg)}
+/* feed */
+.feed{width:min(420px,100vw);height:100%;overflow-y:scroll;scroll-snap-type:y mandatory;border-radius:14px;background:#111;scrollbar-width:none}
+.feed::-webkit-scrollbar{display:none}
+.slide{position:relative;height:100%;scroll-snap-align:start;scroll-snap-stop:always;overflow:hidden;background:#000 center/cover no-repeat}
+.vid{position:absolute;top:0;bottom:0;left:50%;aspect-ratio:16/9;transform:translateX(-50%);border:0;pointer-events:none}
+.vid.full{left:0;width:100%;height:100%;aspect-ratio:auto;transform:none;pointer-events:auto}
+.tap{position:absolute;inset:0 70px 90px 0;background:transparent;border:0;cursor:pointer}
+.shade{position:absolute;left:0;right:0;bottom:0;height:200px;background:linear-gradient(transparent,rgba(0,0,0,.75));pointer-events:none}
+.hint{position:absolute;top:12px;left:0;right:0;text-align:center;color:#fff;font-size:13px;opacity:.8;text-shadow:0 1px 3px #000;pointer-events:none}
+.side{position:absolute;right:10px;bottom:90px;display:flex;flex-direction:column;align-items:center;gap:16px;color:#fff;z-index:2}
+.side button{background:rgba(255,255,255,.15);border:0;color:#fff;width:46px;height:46px;border-radius:50%;font-size:20px;cursor:pointer}
+.side button.liked{background:#fe2c55}
+.side span{font-size:12px;margin-top:-12px;text-shadow:0 1px 3px #000}
+.pfp{width:46px;height:46px;border-radius:50%;background:#fe2c55;display:grid;place-items:center;font-weight:700;border:2px solid #fff;cursor:pointer}
+.cap{position:absolute;left:12px;right:80px;bottom:18px;color:#fff;text-shadow:0 1px 4px #000;pointer-events:none}
+.cap b{display:block;margin-bottom:4px}.cap p{margin:0;font-size:14px}
+.nav{display:flex;flex-direction:column;gap:10px;justify-content:center;margin-left:14px}
+.nav button{width:44px;height:44px;border-radius:50%;border:0;background:#262626;color:#fff;cursor:pointer}
+/* profiles */
+.banner{height:180px;border-radius:12px;margin:0 16px}
+.b-aurora{background:linear-gradient(120deg,#12c2e9,#c471ed,#f64f59,#12c2e9);background-size:300% 300%;animation:shift 8s ease infinite}
+.b-stars{background:radial-gradient(2px 2px at 20% 30%,#fff,#0000),radial-gradient(2px 2px at 70% 60%,#fff,#0000),radial-gradient(1.5px 1.5px at 40% 80%,#fff,#0000),radial-gradient(1.5px 1.5px at 85% 20%,#fff,#0000),#0b1026;background-size:260px 180px;animation:twinkle 2.5s ease-in-out infinite alternate}
+.b-neon{background:linear-gradient(#0000 94%,#0ff9 96%),linear-gradient(90deg,#0000 94%,#f0f9 96%),#12002a;background-size:30px 30px;animation:grid 1.5s linear infinite}
+.b-stripes{background:repeating-linear-gradient(45deg,#ff9a9e 0 20px,#fad0c4 20px 40px);animation:stripes 2s linear infinite}
+.phead{display:flex;gap:18px;align-items:center;padding:0 16px;margin-top:-40px;flex-wrap:wrap}
+.phead h2{margin:34px 0 4px}.phead p{margin:2px 0;color:var(--mute)}
+.avatar{--c:#ff0033;position:relative;isolation:isolate;width:96px;height:96px;border-radius:50%;flex:none;font-size:44px}
+.avatar:before{content:"";position:absolute;inset:-5px;border-radius:50%;z-index:-1;background:conic-gradient(var(--c),#fff0,var(--c))}
+.avatar span{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;background:#222;border:3px solid var(--bg)}
+.fx-spin:before{animation:spin 3s linear infinite}
+.fx-pulse{animation:pulse 1.6s ease-in-out infinite}
+.fx-bounce span{animation:bounce 1s ease-in-out infinite}
+.fx-rainbow:before{background:conic-gradient(red,orange,yellow,lime,cyan,blue,magenta,red);animation:spin 2s linear infinite}
+.sec{padding:0 16px}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;padding:16px}
+.form label{font-size:12px;color:var(--mute);display:flex;flex-direction:column;gap:4px}
+.form input,.form select,.form textarea,dialog input{padding:8px 10px;border-radius:8px;border:1px solid #3a3a3a;background:var(--panel);color:var(--text);font:inherit}
+.form .wide{grid-column:1/-1}
+dialog{background:var(--bg);color:var(--text);border:1px solid #444;border-radius:14px;max-width:420px;width:92vw}
+dialog label{display:block;font-size:12px;color:var(--mute);margin:10px 0 4px}dialog input{width:100%}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%) translateY(80px);background:#333;color:#fff;padding:10px 18px;border-radius:20px;transition:.3s;z-index:30}
+#toast.show{transform:translateX(-50%)}
+.ttp{position:relative;isolation:isolate;padding:30px 24px 40px;max-width:1100px;margin:0 auto}
+.ttbanner{position:absolute;left:0;right:0;top:0;height:340px;z-index:-1;opacity:.6;-webkit-mask-image:linear-gradient(#000 30%,transparent);mask-image:linear-gradient(#000 30%,transparent)}
+.tthead{display:flex;gap:28px;align-items:center;flex-wrap:wrap}
+.avatar.big{width:150px;height:150px;font-size:70px}
+.ttinfo h1{margin:0 0 8px;font-size:30px}
+.ttinfo h1 small{font-size:20px;color:#aaa;font-weight:400;margin-left:8px;padding-left:12px;border-left:1px solid #555}
+.ttstats{display:flex;gap:22px;font-size:18px;margin-bottom:14px;flex-wrap:wrap}.ttstats b{font-size:22px}
+.ttbtns{display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap}
+.ttbtns button{background:#2a2a2a;color:#fff;border:0;border-radius:12px;padding:13px 24px;font-size:17px;font-weight:600;cursor:pointer}
+.ttbtns button.round{width:48px;height:48px;padding:0;border-radius:50%}.ttbtns button.red{background:#fe2c55}
+.ttinfo p{margin:6px 0;font-size:16px}
+.tttabs{display:flex;align-items:center;gap:6px;margin:34px 0 18px;border-bottom:1px solid #222;flex-wrap:wrap}
+.tttabs button.t{background:none;border:0;border-bottom:2px solid transparent;color:#888;font-size:20px;font-weight:600;padding:12px 26px;cursor:pointer}
+.tttabs button.t.on{color:#fff;border-color:#fff}
+.sort{margin-left:auto;display:flex;background:#1c1c1c;border-radius:10px;padding:3px}
+.sort button{background:none;border:0;color:#aaa;padding:8px 14px;border-radius:8px;cursor:pointer;font-size:15px;font-weight:600}
+.sort button.on{background:#444;color:#fff}
+.ttgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:16px}
+.ttc{position:relative;aspect-ratio:9/16;border-radius:10px;background:#222 center/cover;cursor:pointer;overflow:hidden}
+.ttc .pin{position:absolute;top:8px;left:8px;background:#fe2c55;color:#fff;font-size:13px;font-weight:600;padding:2px 8px;border-radius:4px}
+.ttc .plays{position:absolute;bottom:8px;left:10px;color:#fff;font-weight:600;text-shadow:0 1px 3px #000}
+.explore{margin-top:50px;color:#888;font-size:15px;display:flex;gap:18px;overflow:hidden;white-space:nowrap}.explore b{color:#fff}
+@keyframes shift{50%{background-position:100% 50%}}
+@keyframes twinkle{from{filter:brightness(.7)}to{filter:brightness(1.5)}}
+@keyframes grid{to{background-position:30px 30px}}
+@keyframes stripes{to{background-position:56px 0}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes pulse{50%{transform:scale(1.07);box-shadow:0 0 28px var(--c)}}
+@keyframes bounce{50%{transform:translateY(-8px)}}
+@media (max-width:600px){.nav{display:none}.logo span{display:none}}
+</style>
+</head>
+<body data-v="home">
+<header>
+  <div class="logo"><i></i><span id="brand">FakeTube</span></div>
+  <div class="search"><input id="q" placeholder="Search" autocomplete="off"></div>
+  <div class="switch"><button id="bYt" class="on">YouTube</button><button id="bTt">TikTok</button></div>
+  <button class="gear" id="gear" title="GitHub sync">&#9881;</button>
+</header>
+<div class="chips" id="tabs"></div>
+
+<div id="yt"><div class="chips" id="chips"></div><main class="grid" id="grid"></main></div>
+<div id="tt"><div class="feed" id="feed"></div><div class="nav"><button id="up">&#9650;</button><button id="down">&#9660;</button></div></div>
+<div id="prof"></div>
+
+<section id="watch"><div class="wrap">
+  <button class="back" onclick="closeWatch()">Back</button>
+  <div class="player" id="player"></div>
+  <h1 id="wt" style="font-size:20px"></h1>
+  <div class="acts"><button id="like">Like</button><button id="sub">Subscribe</button><button id="share">Copy link</button></div>
+  <p id="wd" style="color:var(--mute)"></p>
+</div></section>
+
+<dialog id="set">
+  <h3 style="margin:0">GitHub sync</h3>
+  <p style="font-size:13px;color:var(--mute)">Loads videos.json (from the extension) and saves profiles.json to your repo. Use a fine-grained token with Contents: read &amp; write on that one repo only. It is stored in this browser's localStorage.</p>
+  <label>Repo (owner/name)</label><input id="repo" placeholder="you/faketube-data">
+  <label>Branch</label><input id="branch" value="main">
+  <label>Token</label><input id="token" type="password" placeholder="github_pat_...">
+  <div style="display:flex;gap:8px;margin-top:14px;justify-content:flex-end">
+    <button class="btn" id="cancel">Close</button><button class="btn pri" id="saveset">Save &amp; load</button>
+  </div>
+</dialog>
+<div id="toast"></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const LS={get(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v??d}catch(_){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(_){}}};
+const hash=n=>Math.abs([...String(n)].reduce((a,c)=>a*31+c.charCodeAt(0)|0,7));
+const thumb=id=>`https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
+function toast(m){const t=$("toast");t.textContent=m;t.classList.add("show");clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove("show"),2800)}
+
+/* ---- data ---- */
+const dec=v=>{const h=hash(v.id);return{cat:"Scraped",ch:"unknown",title:"Untitled",...v,views:((h%900+50)/10).toFixed(1)+"M views",age:(h%11+1)+" years ago",likes:(h%90+10)/10,cm:h%900+20,sh:h%400+10}};
+const BASE=[
+ ["aqz-KE-bpKQ","Big Buck Bunny","Animation"],["eRsGyueVLvQ","Sintel - Open Movie","Animation"],["R6MlUcmOul8","Tears of Steel","Sci-Fi"],
+ ["Y-rmzh0PI3c","Cosmos Laundromat","Animation"],["TLkA0RELQ1g","Elephants Dream","Sci-Fi"],["WhWc3b3KhnY","Spring","Animation"],
+ ["mN0zPOpADL4","Agent 327: Operation Barbershop","Comedy"],["SkVqJ1SGeL0","Caminandes: Llama Drama","Comedy"],
+ ["UXqq0ZvbOnk","Charge","Sci-Fi"],["PVGeM40dABA","Coffee Run","Comedy"],["_cMxraX_5RE","Sprite Fright","Comedy"]
+].map(([id,title,cat])=>dec({id,title,cat,ch:"Blender",p:"yt",k:"video"}));
+let scraped=[],cfg=LS.get("ftcfg",{repo:"",branch:"main",token:""}),profiles=LS.get("ftprof",{yt:null,tt:null}),likes=new Set(LS.get("ftlikes",[]));
+const shuffle=a=>[...a].sort((x,y)=>hash(x.id+"x")-hash(y.id+"x"));
+const items=t=>{
+  if(t==="home")return[...scraped.filter(v=>v.p==="yt"&&v.k==="video"),...BASE];
+  const s=t==="shorts"?scraped.filter(v=>v.p==="yt"&&v.k==="short"):scraped.filter(v=>v.p==="tt");
+  return s.length?s:shuffle(BASE);
+};
+const allItems=()=>[...scraped,...BASE];
+
+/* ---- GitHub ---- */
+const api=p=>`https://api.github.com/repos/${cfg.repo}/contents/${p}`;
+const hdr=()=>({Accept:"application/vnd.github+json",...(cfg.token?{Authorization:"Bearer "+cfg.token}:{})});
+async function ghGet(p){const r=await fetch(api(p)+"?ref="+encodeURIComponent(cfg.branch),{headers:hdr()});if(!r.ok)throw new Error(r.status);const j=await r.json();return{sha:j.sha,data:JSON.parse(decodeURIComponent(escape(atob(j.content.replace(/\n/g,"")))))}}
+async function ghPut(p,obj,msg){let sha;try{sha=(await ghGet(p)).sha}catch(_){}
+  const r=await fetch(api(p),{method:"PUT",headers:{...hdr(),"Content-Type":"application/json"},body:JSON.stringify({message:msg,branch:cfg.branch,content:btoa(unescape(encodeURIComponent(JSON.stringify(obj,null,2)))),...(sha?{sha}:{})})});
+  if(!r.ok)throw new Error(r.status)}
+async function loadRemote(){
+  if(!cfg.repo)return;
+  try{scraped=(await ghGet("videos.json")).data.map(v=>dec({...v,cat:v.p==="tt"?"TikTok":v.k==="short"?"Shorts":"Scraped"}));toast(`Loaded ${scraped.length} scraped videos`)}catch(e){toast("No videos.json yet ("+e.message+")")}
+  try{const r=(await ghGet("profiles.json")).data;profiles={...profiles,...r};LS.set("ftprof",profiles)}catch(_){}
+  go();
+}
+
+/* ---- state / routing ---- */
+let mode="yt",tab="home",cat="All",term="";
+function go(){
+  document.body.classList.toggle("tt",mode==="tt");
+  $("bYt").classList.toggle("on",mode==="yt");$("bTt").classList.toggle("on",mode==="tt");
+  $("brand").textContent=mode==="tt"?"FakTok":"FakeTube";
+  const tabs=mode==="yt"?[["home","Home"],["shorts","Shorts"],["prof","Profile"]]:[["feed","For You"],["prof","Profile"]];
+  if(!tabs.some(t=>t[0]===tab))tab=tabs[0][0];
+  $("tabs").innerHTML=tabs.map(([k,l])=>`<button class="chip ${k===tab?"on":""}" data-t="${k}">${l}</button>`).join("");
+  $("tabs").querySelectorAll(".chip").forEach(b=>b.onclick=()=>{tab=b.dataset.t;go()});
+  document.body.dataset.v=tab==="home"?"home":tab==="prof"?"prof":"feed";
+  stopAll();closeWatch();
+  if(tab==="home"){renderChips();renderGrid()}
+  else if(tab==="prof")showProfile("me");
+  else showFeed(items(tab==="shorts"?"shorts":"tt"));
+}
+$("bYt").onclick=()=>{mode="yt";tab="home";go()};
+$("bTt").onclick=()=>{mode="tt";tab="feed";go()};
+
+/* ---- YouTube home ---- */
+function renderChips(){
+  const cats=["All",...new Set(items("home").map(v=>v.cat))];
+  $("chips").innerHTML=cats.map(c=>`<button class="chip ${c===cat?"on":""}" data-c="${esc(c)}">${esc(c)}</button>`).join("");
+  $("chips").querySelectorAll(".chip").forEach(b=>b.onclick=()=>{cat=b.dataset.c;renderChips();renderGrid()});
+}
+function renderGrid(){
+  const list=items("home").filter(v=>(cat==="All"||v.cat===cat)&&(v.title+v.ch).toLowerCase().includes(term));
+  $("grid").innerHTML=list.length?list.map(v=>`<article class="card" data-id="${esc(v.id)}"><div class="thumb"><img loading="lazy" alt="" src="${thumb(v.id)}"></div>
+    <div class="meta"><div class="av" data-h="${esc(v.ch)}">${esc(v.ch[0]||"?")}</div><div><h3>${esc(v.title)}</h3><p>${esc(v.ch)}</p><p>${v.views} • ${v.age}</p></div></div></article>`).join(""):`<p style="padding:40px;color:var(--mute)">No videos match.</p>`;
+  $("grid").querySelectorAll(".card").forEach(c=>c.onclick=()=>openWatch(c.dataset.id));
+  $("grid").querySelectorAll(".av").forEach(a=>a.onclick=e=>{e.stopPropagation();openProfile(a.dataset.h)});
+}
+$("q").oninput=e=>{term=e.target.value.toLowerCase();if(tab==="home")renderGrid()};
+function openWatch(id){
+  const v=allItems().find(x=>x.id===id);if(!v)return;
+  $("player").innerHTML=`<iframe src="https://www.youtube.com/embed/${encodeURIComponent(id)}?autoplay=1&rel=0" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`;
+  $("wt").textContent=v.title;$("wd").textContent=`${v.ch} • ${v.views} • ${v.age}`;
+  $("like").classList.toggle("on",likes.has(id));$("sub").classList.remove("on");$("sub").textContent="Subscribe";
+  $("like").onclick=()=>{toggleLike(id);$("like").classList.toggle("on",likes.has(id))};
+  $("share").onclick=e=>{try{navigator.clipboard.writeText("https://youtu.be/"+id)}catch(_){}e.target.textContent="Copied";setTimeout(()=>e.target.textContent="Copy link",1500)};
+  $("watch").classList.add("open");
+}
+function closeWatch(){$("watch").classList.remove("open");$("player").innerHTML=""}
+$("sub").onclick=e=>{e.target.classList.toggle("on");e.target.textContent=e.target.classList.contains("on")?"Subscribed":"Subscribe"};
+function toggleLike(id){likes.has(id)?likes.delete(id):likes.add(id);LS.set("ftlikes",[...likes])}
+
+/* ---- Feed (Shorts + TikTok) ---- */
+const feed=$("feed");let io,muted=true;
+const stopAll=()=>feed.querySelectorAll(".vid-holder").forEach(h=>h.innerHTML="");
+function play(s,v){
+  const h=s.querySelector(".vid-holder");
+  h.innerHTML=v.p==="tt"
+    ?`<iframe class="vid full" src="https://www.tiktok.com/player/v1/${encodeURIComponent(v.id)}?autoplay=1&loop=1&music_info=1&description=1" allow="autoplay; fullscreen"></iframe>`
+    :`<iframe class="vid" src="https://www.youtube.com/embed/${encodeURIComponent(v.id)}?autoplay=1&mute=${muted?1:0}&controls=0&loop=1&playlist=${encodeURIComponent(v.id)}&rel=0&playsinline=1" allow="autoplay; encrypted-media"></iframe>`;
+  s.querySelector(".hint").textContent=v.p==="tt"?"":(muted?"Tap video to unmute":"Tap video to mute");
+}
+function showFeed(list){
+  feed.innerHTML=list.map((v,i)=>`<section class="slide" data-i="${i}" style="background-image:url(${v.p==="tt"?"":thumb(v.id)})">
+    <div class="vid-holder"></div>${v.p==="tt"?"":'<button class="tap" aria-label="sound"></button>'}<div class="shade"></div><div class="hint"></div>
+    <div class="side"><div class="pfp">${esc(v.ch[0]||"?")}</div><button class="lk ${likes.has(v.id)?"liked":""}">&#9829;</button><span>${v.likes.toFixed(1)}K</span>
+    <button class="cm">&#128172;</button><span>${v.cm}</span><button class="sh">&#10150;</button><span>${v.sh}</span></div>
+    <div class="cap"><b>@${esc(v.ch)}</b><p>${esc(v.title)}</p></div></section>`).join("");
+  if(io)io.disconnect();
+  io=new IntersectionObserver(es=>es.forEach(e=>{const s=e.target;
+    if(e.isIntersecting&&e.intersectionRatio>=.6)play(s,list[s.dataset.i]);
+    else if(!e.isIntersecting||e.intersectionRatio<.3)s.querySelector(".vid-holder").innerHTML=""}),{root:feed,threshold:[0,.3,.6]});
+  feed.querySelectorAll(".slide").forEach(s=>{
+    const v=list[s.dataset.i];io.observe(s);
+    const tap=s.querySelector(".tap");if(tap)tap.onclick=()=>{muted=!muted;play(s,v)};
+    const lk=s.querySelector(".lk");lk.onclick=()=>{toggleLike(v.id);lk.classList.toggle("liked",likes.has(v.id))};
+    s.querySelector(".pfp").onclick=()=>openProfile(v.ch);
+    s.querySelector(".sh").onclick=e=>{try{navigator.clipboard.writeText(v.p==="tt"?`https://www.tiktok.com/@${v.ch}/video/${v.id}`:"https://youtu.be/"+v.id)}catch(_){}e.target.textContent="\u2713";setTimeout(()=>e.target.innerHTML="&#10150;",1200)};
+  });
+  feed.scrollTop=0;
+}
+const step=d=>feed.scrollBy({top:d*feed.clientHeight,behavior:"smooth"});
+$("up").onclick=()=>step(-1);$("down").onclick=()=>step(1);
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeWatch();if(document.body.dataset.v==="feed"&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)){if(e.key==="ArrowDown")step(1);if(e.key==="ArrowUp")step(-1)}});
+
+/* ---- Profiles ---- */
+const BANNERS=["aurora","stars","neon","stripes"],FX=["spin","pulse","bounce","rainbow"];
+function profFor(h){
+  if(h==="me")return profiles[mode]||{name:"My Channel",handle:"me",bio:"Hello from my fake profile!",emoji:"\u{1F60E}",color:"#ff0033",banner:"aurora",fx:"spin",subs:1234,following:48,likes:5678,link:"",me:true};
+  const x=hash(h);return{name:h,handle:String(h).toLowerCase().replace(/\s+/g,""),bio:"Auto-generated profile.",emoji:(h[0]||"?").toUpperCase(),color:`hsl(${x%360} 90% 55%)`,banner:BANNERS[x%4],fx:FX[x%4],subs:x%900000+1000};
+}
+function preview(p,animate){
+  $("pv").innerHTML=`<div class="banner b-${esc(p.banner)}"></div><div class="phead"><div class="avatar fx-${esc(p.fx)}" style="--c:${esc(p.color)}"><span>${esc(p.emoji)}</span></div>
+   <div><h2>${esc(p.name)}</h2><p>@${esc(p.handle)} • <b id="cnt">${animate?0:Number(p.subs).toLocaleString()}</b> ${mode==="tt"?"followers":"subscribers"}</p><p style="color:var(--text)">${esc(p.bio)}</p></div></div>`;
+  if(animate){const n=Number(p.subs)||0,t0=performance.now();(function f(t){const k=Math.min(1,(t-t0)/1200);const c=$("cnt");if(!c)return;c.textContent=Math.round(n*(1-Math.pow(1-k,3))).toLocaleString();if(k<1)requestAnimationFrame(f)})(t0)}
+}
+let ttTab="videos",ttSort="latest";
+function ttHead(p){
+  const n=x=>Number(x||0).toLocaleString();
+  $("pv").innerHTML=`<div class="ttbanner b-${esc(p.banner)}"></div>
+  <div class="tthead"><div class="avatar big fx-${esc(p.fx)}" style="--c:${esc(p.color)}"><span>${esc(p.emoji)}</span></div>
+  <div class="ttinfo"><h1>${esc(p.name)} <small>${esc(p.handle)}</small></h1>
+  <div class="ttstats"><span><b>${n(p.following)}</b> Following</span><span><b>${n(p.subs)}</b> Followers</span><span><b>${n(p.likes)}</b> Likes</span></div>
+  <div class="ttbtns">${p.me?'<button id="ttedit">Edit profile</button><button>Promote post</button>':'<button class="red" id="ttfollow">Follow</button><button>Message</button>'}<button class="round">&#9881;</button><button class="round">&#10150;</button></div>
+  <p>${esc(p.bio)}</p>${p.link?`<p>${esc(p.link)}</p>`:""}</div></div>`;
+}
+function showTTProfile(h,p){
+  $("prof").innerHTML=`<div class="ttp"><div id="pv"></div><div id="pf" hidden></div>
+   <div class="tttabs">${[["videos","Videos"],["reposts","Reposts"],["favs","Favorites"],["liked","Liked"]].map(([k,l])=>`<button class="t ${k===ttTab?"on":""}" data-k="${k}">${l}</button>`).join("")}
+   <div class="sort">${["latest","popular","oldest"].map(k=>`<button data-s="${k}" class="${k===ttSort?"on":""}">${k[0].toUpperCase()+k.slice(1)}</button>`).join("")}</div></div>
+   <div class="ttgrid" id="ttg"></div>
+   <div class="explore"><b>Explore more:</b>${items("tt").slice(0,5).map(v=>`<span>${esc(v.title)}</span>`).join("")}</div></div>`;
+  ttHead(p);
+  const fol=$("ttfollow");if(fol)fol.onclick=()=>{fol.textContent=fol.textContent==="Follow"?"Following":"Follow"};
+  const grid=()=>{
+    let l=ttTab==="liked"?allItems().filter(v=>likes.has(v.id)):ttTab==="videos"?(p.me?items("tt"):allItems().filter(v=>v.ch===h)):[];
+    if(ttSort==="popular")l=[...l].sort((a,b)=>b.likes-a.likes);if(ttSort==="oldest")l=[...l].reverse();
+    $("ttg").innerHTML=l.length?l.map((v,i)=>`<div class="ttc" data-id="${esc(v.id)}" style="background-image:url(${v.p==="tt"?"":thumb(v.id)})">${i===0&&ttTab==="videos"&&ttSort==="latest"?'<span class="pin">Pinned</span>':""}<span class="plays">&#9655; ${v.likes.toFixed(1)}K</span></div>`).join(""):`<p style="color:#888;grid-column:1/-1">Nothing here yet.</p>`;
+    $("ttg").querySelectorAll(".ttc").forEach(c=>c.onclick=()=>{const id=c.dataset.id;tab="feed";go();const i=items("tt").findIndex(v=>v.id===id);setTimeout(()=>{feed.scrollTop=Math.max(0,i)*feed.clientHeight},60)});
+  };
+  grid();
+  $("prof").querySelectorAll(".tttabs .t").forEach(b=>b.onclick=()=>{ttTab=b.dataset.k;$("prof").querySelectorAll(".tttabs .t").forEach(x=>x.classList.toggle("on",x===b));grid()});
+  $("prof").querySelectorAll(".sort button").forEach(b=>b.onclick=()=>{ttSort=b.dataset.s;$("prof").querySelectorAll(".sort button").forEach(x=>x.classList.toggle("on",x===b));grid()});
+  if(!p.me)return;
+  $("pf").innerHTML=`<div class="form">
+   <label>Name<input id="f_name" value="${esc(p.name)}"></label><label>Username<input id="f_handle" value="${esc(p.handle)}"></label>
+   <label>Avatar emoji<input id="f_emoji" value="${esc(p.emoji)}" maxlength="4"></label><label>Ring color<input id="f_color" type="color" value="${/^#[0-9a-f]{6}$/i.test(p.color)?p.color:"#fe2c55"}"></label>
+   <label>Animated banner<select id="f_banner">${BANNERS.map(b=>`<option ${b===p.banner?"selected":""}>${b}</option>`).join("")}</select></label>
+   <label>Avatar animation<select id="f_fx">${FX.map(b=>`<option ${b===p.fx?"selected":""}>${b}</option>`).join("")}</select></label>
+   <label>Following<input id="f_fol" type="number" min="0" value="${p.following??0}"></label><label>Followers<input id="f_subs" type="number" min="0" value="${p.subs}"></label>
+   <label>Likes<input id="f_likes" type="number" min="0" value="${p.likes??0}"></label><label>Link<input id="f_link" value="${esc(p.link||"")}"></label>
+   <label class="wide">Bio<textarea id="f_bio" rows="2">${esc(p.bio)}</textarea></label>
+   <div class="wide"><button class="btn pri" id="f_save">Save profile</button></div></div>`;
+  const read=()=>({...p,name:$("f_name").value||"My Name",handle:$("f_handle").value.replace(/[^\w.]/g,"")||"me",emoji:$("f_emoji").value||"\u{1F60E}",color:$("f_color").value,banner:$("f_banner").value,fx:$("f_fx").value,following:+$("f_fol").value||0,subs:+$("f_subs").value||0,likes:+$("f_likes").value||0,link:$("f_link").value,bio:$("f_bio").value});
+  $("ttedit").onclick=()=>{$("pf").hidden=!$("pf").hidden};
+  $("pf").querySelectorAll("input,select,textarea").forEach(i=>i.oninput=()=>{ttHead(read());$("ttedit").onclick=()=>{$("pf").hidden=!$("pf").hidden}});
+  $("f_save").onclick=async()=>{profiles[mode]=read();LS.set("ftprof",profiles);
+    if(cfg.repo&&cfg.token){try{await ghPut("profiles.json",profiles,"Update profiles");toast("Saved to GitHub")}catch(e){toast("GitHub save failed ("+e.message+")")}}else toast("Saved locally (add GitHub in settings to sync)")};
+}
+function showProfile(h){
+  const p=profFor(h);
+  if(mode==="tt")return showTTProfile(h,p);
+  $("prof").innerHTML=`<div id="pv" style="padding-top:8px"></div><div id="pf"></div><h3 class="sec">${p.me?"Liked videos":"Videos"}</h3><div class="grid" id="pg"></div>`;
+  preview(p,true);
+  if(p.me){
+    $("pf").innerHTML=`<div class="form">
+     <label>Name<input id="f_name" value="${esc(p.name)}"></label><label>Handle<input id="f_handle" value="${esc(p.handle)}"></label>
+     <label>Avatar emoji<input id="f_emoji" value="${esc(p.emoji)}" maxlength="4"></label><label>Ring color<input id="f_color" type="color" value="${/^#[0-9a-f]{6}$/i.test(p.color)?p.color:"#ff0033"}"></label>
+     <label>Animated banner<select id="f_banner">${BANNERS.map(b=>`<option ${b===p.banner?"selected":""}>${b}</option>`).join("")}</select></label>
+     <label>Avatar animation<select id="f_fx">${FX.map(b=>`<option ${b===p.fx?"selected":""}>${b}</option>`).join("")}</select></label>
+     <label>Subscribers / followers<input id="f_subs" type="number" min="0" value="${p.subs}"></label>
+     <label class="wide">Bio<textarea id="f_bio" rows="2">${esc(p.bio)}</textarea></label>
+     <div class="wide"><button class="btn pri" id="f_save">Save profile</button></div></div>`;
+    const read=()=>({name:$("f_name").value||"My Channel",handle:$("f_handle").value.replace(/[^\w.]/g,"")||"me",emoji:$("f_emoji").value||"\u{1F60E}",color:$("f_color").value,banner:$("f_banner").value,fx:$("f_fx").value,subs:+$("f_subs").value||0,bio:$("f_bio").value});
+    $("pf").querySelectorAll("input,select,textarea").forEach(i=>i.oninput=()=>preview(read(),false));
+    $("f_save").onclick=async()=>{profiles[mode]=read();LS.set("ftprof",profiles);toast("Saved locally");
+      if(cfg.repo&&cfg.token){try{await ghPut("profiles.json",profiles,"Update profiles");toast("Saved to GitHub")}catch(e){toast("GitHub save failed ("+e.message+")")}}else toast("Saved locally (add GitHub in settings to sync)")};
+  }
+  const list=p.me?allItems().filter(v=>likes.has(v.id)):allItems().filter(v=>v.ch===h);
+  $("pg").innerHTML=list.length?list.map(v=>`<article class="card" data-id="${esc(v.id)}"><div class="thumb"><img alt="" src="${thumb(v.id)}"></div><div class="meta"><div><h3>${esc(v.title)}</h3></div></div></article>`).join(""):`<p style="color:var(--mute)">${p.me?"Like some videos and they show up here.":"Nothing here yet."}</p>`;
+  $("pg").querySelectorAll(".card").forEach(c=>c.onclick=()=>openWatch(c.dataset.id));
+}
+function openProfile(h){tab="prof";document.body.dataset.v="prof";stopAll();$("tabs").querySelectorAll(".chip").forEach(b=>b.classList.toggle("on",b.dataset.t==="prof"));showProfile(h)}
+
+/* ---- Settings ---- */
+$("gear").onclick=()=>{$("repo").value=cfg.repo;$("branch").value=cfg.branch;$("token").value=cfg.token;$("set").showModal()};
+$("cancel").onclick=()=>$("set").close();
+$("saveset").onclick=()=>{cfg={repo:$("repo").value.trim(),branch:$("branch").value.trim()||"main",token:$("token").value.trim()};LS.set("ftcfg",cfg);$("set").close();loadRemote()};
+
+go();loadRemote();
+</script>
+</body>
+</html>
