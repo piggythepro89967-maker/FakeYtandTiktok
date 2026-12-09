@@ -131,6 +131,7 @@ dialog label{display:block;font-size:12px;color:var(--mute);margin:10px 0 4px}di
   <div class="switch"><button id="bYt" class="on">YouTube</button><button id="bTt">TikTok</button></div>
   <button class="gear" id="gear" title="GitHub sync">&#9881;</button>
 </header>
+<div id="filewarn" hidden style="background:#b00020;color:#fff;padding:8px 16px;font-size:13px">Opened from a file: YouTube shows Error 153 this way. Host it on GitHub Pages (name it index.html) or run a local server, then videos will play.</div>
 <div class="chips" id="tabs"></div>
 
 <div id="yt"><div class="chips" id="chips"></div><main class="grid" id="grid"></main></div>
@@ -231,7 +232,7 @@ function renderGrid(){
 $("q").oninput=e=>{term=e.target.value.toLowerCase();if(tab==="home")renderGrid()};
 function openWatch(id){
   const v=allItems().find(x=>x.id===id);if(!v)return;
-  $("player").innerHTML=`<iframe src="https://www.youtube.com/embed/${encodeURIComponent(id)}?autoplay=1&rel=0" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`;
+  $("player").innerHTML=`<iframe referrerpolicy="strict-origin-when-cross-origin" src="https://www.youtube.com/embed/${encodeURIComponent(id)}?autoplay=1&rel=0" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`;
   $("wt").textContent=v.title;$("wd").textContent=`${v.ch} • ${v.views} • ${v.age}`;
   $("like").classList.toggle("on",likes.has(id));$("sub").classList.remove("on");$("sub").textContent="Subscribe";
   $("like").onclick=()=>{toggleLike(id);$("like").classList.toggle("on",likes.has(id))};
@@ -248,8 +249,8 @@ const stopAll=()=>feed.querySelectorAll(".vid-holder").forEach(h=>h.innerHTML=""
 function play(s,v){
   const h=s.querySelector(".vid-holder");
   h.innerHTML=v.p==="tt"
-    ?`<iframe class="vid full" src="https://www.tiktok.com/player/v1/${encodeURIComponent(v.id)}?autoplay=1&loop=1&music_info=1&description=1" allow="autoplay; fullscreen"></iframe>`
-    :`<iframe class="vid" src="https://www.youtube.com/embed/${encodeURIComponent(v.id)}?autoplay=1&mute=${muted?1:0}&controls=0&loop=1&playlist=${encodeURIComponent(v.id)}&rel=0&playsinline=1" allow="autoplay; encrypted-media"></iframe>`;
+    ?`<iframe referrerpolicy="strict-origin-when-cross-origin" class="vid full" src="https://www.tiktok.com/player/v1/${encodeURIComponent(v.id)}?autoplay=1&loop=1&music_info=1&description=1" allow="autoplay; fullscreen"></iframe>`
+    :`<iframe referrerpolicy="strict-origin-when-cross-origin" class="vid" src="https://www.youtube.com/embed/${encodeURIComponent(v.id)}?autoplay=1&mute=${muted?1:0}&controls=0&loop=1&playlist=${encodeURIComponent(v.id)}&rel=0&playsinline=1" allow="autoplay; encrypted-media"></iframe>`;
   s.querySelector(".hint").textContent=v.p==="tt"?"":(muted?"Tap video to unmute":"Tap video to mute");
 }
 function showFeed(list){
@@ -359,6 +360,7 @@ $("gear").onclick=()=>{$("repo").value=cfg.repo;$("branch").value=cfg.branch;$("
 $("cancel").onclick=()=>$("set").close();
 $("saveset").onclick=()=>{cfg={repo:$("repo").value.trim(),branch:$("branch").value.trim()||"main",token:$("token").value.trim()};LS.set("ftcfg",cfg);$("set").close();loadRemote()};
 
+if(location.protocol==="file:")$("filewarn").hidden=false;
 go();loadRemote();
 </script>
 </body>
