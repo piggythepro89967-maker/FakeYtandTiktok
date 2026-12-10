@@ -134,6 +134,7 @@ body[data-v=msg] #msg{display:flex}
 #mlog{flex:1;overflow:auto;padding:14px 16px;display:flex;flex-direction:column;gap:8px}
 .bub{max-width:75%;padding:8px 12px;border-radius:16px;background:var(--panel);overflow-wrap:anywhere;white-space:pre-wrap;align-self:flex-start}
 .bub.me{align-self:flex-end;background:var(--accent);color:#fff}
+.gn{display:block;font-size:11px;opacity:.85;cursor:pointer;margin-bottom:2px}
 .bub small{display:block;font-size:10px;opacity:.7;margin-top:2px}
 .mform{display:flex;gap:8px;padding:10px;border-top:1px solid #333}.mform[hidden]{display:none}
 #mback{display:none}
@@ -278,6 +279,8 @@ body.tt .bar{display:block}.slide.ttv .bar{display:none}
   <label>Repo (owner/name)</label><input id="repo" placeholder="you/faketube-data">
   <label>Branch</label><input id="branch" value="main">
   <label>Token</label><input id="token" type="password" placeholder="github_pat_...">
+  <label>Global chat server URL (leave empty if this site is hosted by server.js)</label><input id="chatUrl" placeholder="https://your-chat.onrender.com">
+  <label style="display:flex;gap:8px;align-items:center;margin-top:12px"><input type="checkbox" id="noTT" style="width:auto"> Skip TikTok videos (use YouTube Shorts in TikTok mode)</label>
   <div style="display:flex;gap:8px;margin-top:14px;justify-content:flex-end">
     <button class="btn" id="cancel">Close</button><button class="btn pri" id="saveset">Save &amp; load</button>
   </div>
@@ -308,7 +311,7 @@ let order={};
 const items=t=>{
   if(order[t])return order[t];
   if(t==="home")return order[t]=shuffle([...scraped.filter(v=>v.p==="yt"&&v.k==="video"),...BASE]);
-  const s=t==="shorts"?scraped.filter(v=>v.p==="yt"&&v.k==="short"):scraped.filter(v=>v.p==="tt");
+  const s=t==="shorts"?scraped.filter(v=>v.p==="yt"&&v.k==="short"):(cfg.noTT?[]:scraped.filter(v=>v.p==="tt"));
   return order[t]=shuffle(s.length?s:BASE);
 };
 const allItems=()=>[...scraped,...BASE];
@@ -594,10 +597,12 @@ function renderConvs(){
     const sug=[...new Set(allItems().map(v=>v.ch).filter(c=>c&&c!=="unknown"&&c!==me()))].slice(0,6);
     html=`<p style="padding:12px;color:var(--mute);font-size:13px">No chats yet. Start one above or pick someone:</p>`+sug.map(h=>`<div class="conv" data-h="${esc(h)}"><div class="av2">${esc(h[0].toUpperCase())}</div><div><b>${esc(h)}</b></div></div>`).join("");
   }
+  html=`<div class="conv ${cur===GLOBAL?"on":""}" data-h="${GLOBAL}"><div class="av2">&#127757;</div><div><b>Global chat</b><small>Everyone on the site</small></div></div>`+html;
   $("convs").innerHTML=html;
   $("convs").querySelectorAll(".conv").forEach(c=>c.onclick=()=>{cur=c.dataset.h;showMsgs()});
 }
 function renderThread(){
+  if(cur===GLOBAL){startGlobal();return renderGlobal()}
   if(!cur){$("mhead").textContent="Select a chat";$("mlog").innerHTML="";$("mform").hidden=true;return}
   $("mform").hidden=false;
   $("mhead").innerHTML=`<button class="btn" id="mback">&larr;</button><div class="av2">${esc((cur[0]||"?").toUpperCase())}</div><span>${esc(cur)}</span>`;
@@ -609,6 +614,7 @@ function renderThread(){
 const BOT=["haha nice","omg same","tell me more","that's actually so cool","lol","wait really?","I'll check it out!","sounds good to me"];
 function sendMsg(){
   const t=$("mtext").value.trim();if(!t||!cur)return;
+  if(cur===GLOBAL){$("mtext").value="";sendGlobal(t);return}
   const to=cur,p=mode;addMsg(t,me(),to,p);$("mtext").value="";renderConvs();renderThread();queueSync();
   if(botOn)setTimeout(()=>{addMsg(BOT[Math.random()*BOT.length|0],to,me(),p);if(document.body.dataset.v==="msg"&&mode===p){renderConvs();renderThread()}queueSync()},1200+Math.random()*1500);
 }
@@ -648,10 +654,43 @@ $("ham").onclick=()=>document.body.classList.toggle("nosb");
 $("meav").onclick=()=>{tab="prof";go()};
 if(innerWidth<900)document.body.classList.add("nosb");
 
+/* ---- Global chat (needs chat-server/server.js running) ---- */
+const GLOBAL="__global";
+let gmsgs=[],gES=null,gStarted=false,gErr="",blocked=new Set(LS.get("ftblock",[])),cid=LS.get("ftcid",null);
+if(!cid){cid=Math.random().toString(36).slice(2,12);LS.set("ftcid",cid)}
+const chatBase=()=>(cfg.chat||"").replace(/\/$/,"");
+const gName=()=>(me()==="me"?"guest"+cid.slice(0,4):me());
+function gAdd(m){if(!m||!m.id||gmsgs.some(x=>x.id===m.id))return;gmsgs.push(m);gmsgs=gmsgs.slice(-150);if(cur===GLOBAL&&document.body.dataset.v==="msg")renderThread()}
+async function startGlobal(){
+  if(gStarted)return;gStarted=true;gErr="";
+  try{
+    const r=await fetch(chatBase()+"/api/history");if(!r.ok)throw new Error(r.status);
+    const h=await r.json();if(!Array.isArray(h))throw new Error("not a chat server");
+    h.forEach(gAdd);
+    gES=new EventSource(chatBase()+"/api/stream");
+    gES.onmessage=e=>{try{gAdd(JSON.parse(e.data))}catch(_){}};
+  }catch(e){gErr="Global chat server not reachable. Host this site with chat-server/server.js, or put the server's address in the gear settings.";gStarted=false}
+  if(cur===GLOBAL)renderThread();
+}
+async function sendGlobal(t){
+  try{const r=await fetch(chatBase()+"/api/send",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:gName(),text:t,cid})});
+    if(r.status===429)toast("Slow down a little");else if(!r.ok)toast("Message not sent ("+r.status+")");
+    else gAdd(await r.json())}catch(_){toast("Chat server not reachable")}
+}
+function renderGlobal(){
+  $("mhead").innerHTML=`<button class="btn" id="mback">&larr;</button><div class="av2">&#127757;</div><span>Global chat</span><small style="font-weight:400;color:var(--mute);margin-left:8px">Public. Don't share personal info. Tap a name to block.</small>`;
+  $("mback").onclick=()=>{cur=null;showMsgs()};$("mform").hidden=false;
+  const l=gmsgs.filter(m=>!blocked.has(m.name));
+  $("mlog").innerHTML=gErr?`<p style="color:var(--mute);margin:auto;text-align:center;max-width:320px">${esc(gErr)}</p>`:l.length?l.map(m=>{const mine=m.cid===cid;return `<div class="bub ${mine?"me":""}"><b class="gn" data-n="${esc(m.name)}">${mine?"You":esc(m.name)}</b>${esc(m.text)}<small>${when(m.t)}</small></div>`}).join(""):`<p style="color:var(--mute);margin:auto">No messages yet. Say hi!</p>`;
+  $("mlog").querySelectorAll(".gn").forEach(n=>n.onclick=()=>{const u=n.dataset.n;if(u&&n.textContent!=="You"&&confirm("Block "+u+"? You won't see their messages."))
+    {blocked.add(u);LS.set("ftblock",[...blocked]);renderThread()}});
+  $("mlog").scrollTop=$("mlog").scrollHeight;
+}
+
 /* ---- Settings ---- */
-$("gear").onclick=()=>{$("repo").value=cfg.repo;$("branch").value=cfg.branch;$("token").value=cfg.token;$("set").showModal()};
+$("gear").onclick=()=>{$("chatUrl").value=cfg.chat||"";$("noTT").checked=!!cfg.noTT;$("repo").value=cfg.repo;$("branch").value=cfg.branch;$("token").value=cfg.token;$("set").showModal()};
 $("cancel").onclick=()=>$("set").close();
-$("saveset").onclick=()=>{cfg={repo:$("repo").value.trim(),branch:$("branch").value.trim()||"main",token:$("token").value.trim()};LS.set("ftcfg",cfg);$("set").close();loadRemote()};
+$("saveset").onclick=()=>{cfg={repo:$("repo").value.trim(),branch:$("branch").value.trim()||"main",token:$("token").value.trim(),chat:$("chatUrl").value.trim(),noTT:$("noTT").checked};LS.set("ftcfg",cfg);$("set").close();order={};if(gES){gES.close();gES=null}gStarted=false;gmsgs=[];loadRemote()};
 
 if(location.protocol==="file:")$("filewarn").hidden=false;
 go();loadRemote();
