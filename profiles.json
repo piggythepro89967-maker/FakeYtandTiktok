@@ -9,5 +9,20 @@
     "subs": 1234,
     "bio": "Hello from my fake profile!"
   },
-  "tt": null
+  "tt": {
+    "name": "愛",
+    "handle": "bleedchrome",
+    "bio": "Larping Works?",
+    "emoji": "愛",
+    "color": "#ffffff",
+    "banner": "aurora",
+    "fx": "spin",
+    "subs": 1234,
+    "following": 48,
+    "likes": 5678,
+    "link": "",
+    "avatarUrl": "",
+    "bannerUrl": "https://files.catbox.moe/pw8on1.jpg",
+    "me": true
+  }
 }
