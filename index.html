@@ -53,9 +53,9 @@ body[data-v=feed] #tt{display:flex;justify-content:center;padding-bottom:8px}
 /* feed */
 .feed{width:min(420px,100vw);height:100%;overflow-y:scroll;scroll-snap-type:y mandatory;border-radius:14px;background:#111;scrollbar-width:none}
 .feed::-webkit-scrollbar{display:none}
-.slide{position:relative;height:100%;scroll-snap-align:start;scroll-snap-stop:always;overflow:hidden;background:#000 center/cover no-repeat}
-.vid{position:absolute;top:0;bottom:0;left:50%;aspect-ratio:16/9;transform:translateX(-50%);border:0;pointer-events:none}
-.vid.full{left:0;width:100%;height:100%;aspect-ratio:auto;transform:none;pointer-events:auto}
+.slide{container-type:size;position:relative;height:100%;scroll-snap-align:start;scroll-snap-stop:always;overflow:hidden;background:#000 center/cover no-repeat}
+.vid{position:absolute;top:0;left:50%;height:100%;width:calc(100vh*16/9);width:calc(100cqh*16/9);transform:translateX(-50%);border:0;pointer-events:none}
+.vid.full{left:0;width:100%;height:100%;transform:none;pointer-events:auto}
 .tap{position:absolute;inset:0 70px 90px 0;background:transparent;border:0;cursor:pointer}
 .shade{position:absolute;left:0;right:0;bottom:0;height:200px;background:linear-gradient(transparent,rgba(0,0,0,.75));pointer-events:none}
 .hint{position:absolute;top:12px;left:0;right:0;text-align:center;color:#fff;font-size:13px;opacity:.8;text-shadow:0 1px 3px #000;pointer-events:none}
@@ -175,11 +175,13 @@ const BASE=[
  ["UXqq0ZvbOnk","Charge","Sci-Fi"],["PVGeM40dABA","Coffee Run","Comedy"],["_cMxraX_5RE","Sprite Fright","Comedy"]
 ].map(([id,title,cat])=>dec({id,title,cat,ch:"Blender",p:"yt",k:"video"}));
 let scraped=[],cfg=LS.get("ftcfg",{repo:"",branch:"main",token:""}),profiles=LS.get("ftprof",{yt:null,tt:null}),likes=new Set(LS.get("ftlikes",[]));
-const shuffle=a=>[...a].sort((x,y)=>hash(x.id+"x")-hash(y.id+"x"));
+const shuffle=a=>{const r=[...a];for(let i=r.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[r[i],r[j]]=[r[j],r[i]]}return r};
+let order={};
 const items=t=>{
-  if(t==="home")return[...scraped.filter(v=>v.p==="yt"&&v.k==="video"),...BASE];
+  if(order[t])return order[t];
+  if(t==="home")return order[t]=shuffle([...scraped.filter(v=>v.p==="yt"&&v.k==="video"),...BASE]);
   const s=t==="shorts"?scraped.filter(v=>v.p==="yt"&&v.k==="short"):scraped.filter(v=>v.p==="tt");
-  return s.length?s:shuffle(BASE);
+  return order[t]=shuffle(s.length?s:BASE);
 };
 const allItems=()=>[...scraped,...BASE];
 
@@ -200,6 +202,7 @@ async function loadRemote(){
 /* ---- state / routing ---- */
 let mode="yt",tab="home",cat="All",term="";
 function go(){
+  order={};
   document.body.classList.toggle("tt",mode==="tt");
   $("bYt").classList.toggle("on",mode==="yt");$("bTt").classList.toggle("on",mode==="tt");
   $("brand").textContent=mode==="tt"?"FakTok":"FakeTube";
@@ -258,7 +261,7 @@ function showFeed(list){
     <div class="vid-holder"></div>${v.p==="tt"?"":'<button class="tap" aria-label="sound"></button>'}<div class="shade"></div><div class="hint"></div>
     <div class="side"><div class="pfp">${esc(v.ch[0]||"?")}</div><button class="lk ${likes.has(v.id)?"liked":""}">&#9829;</button><span>${v.likes.toFixed(1)}K</span>
     <button class="cm">&#128172;</button><span>${v.cm}</span><button class="sh">&#10150;</button><span>${v.sh}</span></div>
-    <div class="cap"><b>@${esc(v.ch)}</b><p>${esc(v.title)}</p></div></section>`).join("");
+    <div class="cap"><b>${v.ch&&v.ch!=="unknown"?"@"+esc(v.ch):""}</b><p>${esc(v.title)}</p></div></section>`).join("");
   if(io)io.disconnect();
   io=new IntersectionObserver(es=>es.forEach(e=>{const s=e.target;
     if(e.isIntersecting&&e.intersectionRatio>=.6)play(s,list[s.dataset.i]);
