@@ -114,6 +114,31 @@ dialog label{display:block;font-size:12px;color:var(--mute);margin:10px 0 4px}di
 .ttc .pin{position:absolute;top:8px;left:8px;background:#fe2c55;color:#fff;font-size:13px;font-weight:600;padding:2px 8px;border-radius:4px}
 .ttc .plays{position:absolute;bottom:8px;left:10px;color:#fff;font-weight:600;text-shadow:0 1px 3px #000}
 .explore{margin-top:50px;color:#888;font-size:15px;display:flex;gap:18px;overflow:hidden;white-space:nowrap}.explore b{color:#fff}
+.banner{position:relative;overflow:hidden}
+.has-img{background:none!important;animation:none!important;overflow:hidden}
+.has-img:before{content:"";position:absolute;inset:0;background:var(--img) center/cover;animation:kb 14s ease-in-out infinite alternate}
+.avatar span img{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block}
+#msg{display:none;flex:1;min-height:0;padding:0 16px 16px}
+body[data-v=msg] #msg{display:flex}
+.mwrap{display:flex;width:100%;max-width:1000px;margin:0 auto;border:1px solid #333;border-radius:14px;overflow:hidden;min-height:0}
+.mlist{width:300px;flex:none;border-right:1px solid #333;display:flex;flex-direction:column;min-height:0}
+.mtop{padding:10px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:12px;color:var(--mute)}
+#mnew,#mtext{flex:1;min-width:0;padding:9px 12px;border-radius:18px;border:1px solid #3a3a3a;background:var(--panel);color:var(--text);font:inherit}
+#convs{overflow:auto;flex:1}
+.conv{display:flex;gap:10px;padding:10px 12px;cursor:pointer;align-items:center}
+.conv:hover,.conv.on{background:var(--panel)}
+.av2{width:40px;height:40px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;font-weight:700;flex:none}
+.conv b{display:block}.conv small{color:var(--mute);display:block;max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mchat{flex:1;display:flex;flex-direction:column;min-width:0}
+#mhead{padding:12px 16px;border-bottom:1px solid #333;font-weight:700;display:flex;gap:10px;align-items:center}
+#mlog{flex:1;overflow:auto;padding:14px 16px;display:flex;flex-direction:column;gap:8px}
+.bub{max-width:75%;padding:8px 12px;border-radius:16px;background:var(--panel);overflow-wrap:anywhere;white-space:pre-wrap;align-self:flex-start}
+.bub.me{align-self:flex-end;background:var(--accent);color:#fff}
+.bub small{display:block;font-size:10px;opacity:.7;margin-top:2px}
+.mform{display:flex;gap:8px;padding:10px;border-top:1px solid #333}.mform[hidden]{display:none}
+#mback{display:none}
+@media (max-width:700px){.mlist{width:100%;border:0}.mchat{display:none}.mwrap.chat .mlist{display:none}.mwrap.chat .mchat{display:flex}#mback{display:inline-block}}
+@keyframes kb{to{transform:scale(1.12) translateX(-2%)}}
 @keyframes shift{50%{background-position:100% 50%}}
 @keyframes twinkle{from{filter:brightness(.7)}to{filter:brightness(1.5)}}
 @keyframes grid{to{background-position:30px 30px}}
@@ -137,6 +162,15 @@ dialog label{display:block;font-size:12px;color:var(--mute);margin:10px 0 4px}di
 <div id="yt"><div class="chips" id="chips"></div><main class="grid" id="grid"></main></div>
 <div id="tt"><div class="feed" id="feed"></div><div class="nav"><button id="up">&#9650;</button><button id="down">&#9660;</button></div></div>
 <div id="prof"></div>
+<div id="msg"><div class="mwrap" id="mwrap">
+  <aside class="mlist">
+    <div class="mtop"><input id="mnew" type="text" placeholder="Start chat with @handle" maxlength="30"><button class="btn pri" id="mgo">+</button>
+      <span>You are <b id="me-h"></b></span><label style="margin-left:auto"><input type="checkbox" id="mbot"> Auto-replies</label></div>
+    <div id="convs"></div>
+  </aside>
+  <section class="mchat"><div id="mhead"></div><div id="mlog"></div>
+    <div class="mform" id="mform" hidden><input id="mtext" type="text" placeholder="Message..." maxlength="500" autocomplete="off"><button class="btn pri" id="msend">Send</button></div>
+  </section></div></div>
 
 <section id="watch"><div class="wrap">
   <button class="back" onclick="closeWatch()">Back</button>
@@ -196,7 +230,7 @@ async function loadRemote(){
   if(!cfg.repo)return;
   try{scraped=(await ghGet("videos.json")).data.map(v=>dec({...v,cat:v.p==="tt"?"TikTok":v.k==="short"?"Shorts":"Scraped"}));toast(`Loaded ${scraped.length} scraped videos`)}catch(e){toast("No videos.json yet ("+e.message+")")}
   try{const r=(await ghGet("profiles.json")).data;profiles={...profiles,...r};LS.set("ftprof",profiles)}catch(_){}
-  go();
+  go();syncMsgs();
 }
 
 /* ---- state / routing ---- */
@@ -206,18 +240,19 @@ function go(){
   document.body.classList.toggle("tt",mode==="tt");
   $("bYt").classList.toggle("on",mode==="yt");$("bTt").classList.toggle("on",mode==="tt");
   $("brand").textContent=mode==="tt"?"FakTok":"FakeTube";
-  const tabs=mode==="yt"?[["home","Home"],["shorts","Shorts"],["prof","Profile"]]:[["feed","For You"],["prof","Profile"]];
+  const tabs=mode==="yt"?[["home","Home"],["shorts","Shorts"],["msg","Messages"],["prof","Profile"]]:[["feed","For You"],["msg","Messages"],["prof","Profile"]];
   if(!tabs.some(t=>t[0]===tab))tab=tabs[0][0];
   $("tabs").innerHTML=tabs.map(([k,l])=>`<button class="chip ${k===tab?"on":""}" data-t="${k}">${l}</button>`).join("");
   $("tabs").querySelectorAll(".chip").forEach(b=>b.onclick=()=>{tab=b.dataset.t;go()});
-  document.body.dataset.v=tab==="home"?"home":tab==="prof"?"prof":"feed";
+  document.body.dataset.v=tab==="home"?"home":tab==="prof"?"prof":tab==="msg"?"msg":"feed";
   stopAll();closeWatch();
   if(tab==="home"){renderChips();renderGrid()}
   else if(tab==="prof")showProfile("me");
+  else if(tab==="msg")showMsgs();
   else showFeed(items(tab==="shorts"?"shorts":"tt"));
 }
-$("bYt").onclick=()=>{mode="yt";tab="home";go()};
-$("bTt").onclick=()=>{mode="tt";tab="feed";go()};
+$("bYt").onclick=()=>{mode="yt";tab="home";cur=null;go()};
+$("bTt").onclick=()=>{mode="tt";tab="feed";cur=null;go()};
 
 /* ---- YouTube home ---- */
 function renderChips(){
@@ -247,19 +282,24 @@ $("sub").onclick=e=>{e.target.classList.toggle("on");e.target.textContent=e.targ
 function toggleLike(id){likes.has(id)?likes.delete(id):likes.add(id);LS.set("ftlikes",[...likes])}
 
 /* ---- Feed (Shorts + TikTok) ---- */
-const feed=$("feed");let io,muted=true;
+const feed=$("feed");let io,muted=LS.get("ftmuted",false);
 const stopAll=()=>feed.querySelectorAll(".vid-holder").forEach(h=>h.innerHTML="");
+const origin=()=>/^https?:/.test(location.protocol)?"&origin="+encodeURIComponent(location.origin):"";
+function cmd(s,fn){const f=s.querySelector("iframe");try{f&&f.contentWindow.postMessage(JSON.stringify({event:"command",func:fn,args:[]}),"*")}catch(_){}}
 function play(s,v){
-  const h=s.querySelector(".vid-holder");
+  const h=s.querySelector(".vid-holder");s.dataset.paused="0";
   h.innerHTML=v.p==="tt"
     ?`<iframe referrerpolicy="strict-origin-when-cross-origin" class="vid full" src="https://www.tiktok.com/player/v1/${encodeURIComponent(v.id)}?autoplay=1&loop=1&music_info=1&description=1" allow="autoplay; fullscreen"></iframe>`
-    :`<iframe referrerpolicy="strict-origin-when-cross-origin" class="vid" src="https://www.youtube.com/embed/${encodeURIComponent(v.id)}?autoplay=1&mute=${muted?1:0}&controls=0&loop=1&playlist=${encodeURIComponent(v.id)}&rel=0&playsinline=1" allow="autoplay; encrypted-media"></iframe>`;
-  s.querySelector(".hint").textContent=v.p==="tt"?"":(muted?"Tap video to unmute":"Tap video to mute");
+    :`<iframe referrerpolicy="strict-origin-when-cross-origin" class="vid" src="https://www.youtube.com/embed/${encodeURIComponent(v.id)}?autoplay=1&mute=${muted?1:0}&controls=0&loop=1&playlist=${encodeURIComponent(v.id)}&rel=0&playsinline=1&enablejsapi=1${origin()}" allow="autoplay; encrypted-media"></iframe>`;
+  const f=h.querySelector("iframe");
+  if(v.p!=="tt"&&f)f.onload=()=>setTimeout(()=>{cmd(s,"playVideo");cmd(s,muted?"mute":"unMute")},600);
+  s.querySelector(".hint").textContent=v.p==="tt"?"":"Tap video to pause / play";
 }
 function showFeed(list){
+  const mi=()=>muted?"&#128263;":"&#128266;";
   feed.innerHTML=list.map((v,i)=>`<section class="slide" data-i="${i}" style="background-image:url(${v.p==="tt"?"":thumb(v.id)})">
-    <div class="vid-holder"></div>${v.p==="tt"?"":'<button class="tap" aria-label="sound"></button>'}<div class="shade"></div><div class="hint"></div>
-    <div class="side"><div class="pfp">${esc(v.ch[0]||"?")}</div><button class="lk ${likes.has(v.id)?"liked":""}">&#9829;</button><span>${v.likes.toFixed(1)}K</span>
+    <div class="vid-holder"></div>${v.p==="tt"?"":'<button class="tap" aria-label="pause or play"></button>'}<div class="shade"></div><div class="hint"></div>
+    <div class="side"><div class="pfp">${v.ch&&v.ch!=="unknown"?esc(v.ch[0]):"?"}</div>${v.p==="tt"?"":`<button class="mt" title="Sound on/off">${mi()}</button>`}<button class="lk ${likes.has(v.id)?"liked":""}">&#9829;</button><span>${v.likes.toFixed(1)}K</span>
     <button class="cm">&#128172;</button><span>${v.cm}</span><button class="sh">&#10150;</button><span>${v.sh}</span></div>
     <div class="cap"><b>${v.ch&&v.ch!=="unknown"?"@"+esc(v.ch):""}</b><p>${esc(v.title)}</p></div></section>`).join("");
   if(io)io.disconnect();
@@ -268,7 +308,8 @@ function showFeed(list){
     else if(!e.isIntersecting||e.intersectionRatio<.3)s.querySelector(".vid-holder").innerHTML=""}),{root:feed,threshold:[0,.3,.6]});
   feed.querySelectorAll(".slide").forEach(s=>{
     const v=list[s.dataset.i];io.observe(s);
-    const tap=s.querySelector(".tap");if(tap)tap.onclick=()=>{muted=!muted;play(s,v)};
+    const tap=s.querySelector(".tap");if(tap)tap.onclick=()=>{const p=s.dataset.paused!=="1";s.dataset.paused=p?"1":"0";cmd(s,p?"pauseVideo":"playVideo");if(!p&&!muted)cmd(s,"unMute")};
+    const mt=s.querySelector(".mt");if(mt)mt.onclick=()=>{muted=!muted;LS.set("ftmuted",muted);feed.querySelectorAll(".mt").forEach(b=>b.innerHTML=mi());cmd(s,muted?"mute":"unMute");if(s.dataset.paused!=="1")cmd(s,"playVideo")};
     const lk=s.querySelector(".lk");lk.onclick=()=>{toggleLike(v.id);lk.classList.toggle("liked",likes.has(v.id))};
     s.querySelector(".pfp").onclick=()=>openProfile(v.ch);
     s.querySelector(".sh").onclick=e=>{try{navigator.clipboard.writeText(v.p==="tt"?`https://www.tiktok.com/@${v.ch}/video/${v.id}`:"https://youtu.be/"+v.id)}catch(_){}e.target.textContent="\u2713";setTimeout(()=>e.target.innerHTML="&#10150;",1200)};
@@ -280,24 +321,27 @@ $("up").onclick=()=>step(-1);$("down").onclick=()=>step(1);
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeWatch();if(document.body.dataset.v==="feed"&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)){if(e.key==="ArrowDown")step(1);if(e.key==="ArrowUp")step(-1)}});
 
 /* ---- Profiles ---- */
+const safeUrl=u=>/^https?:\/\/[^\s"'()<>\\]+$/i.test(u||"")?u:"";
+const avInner=p=>safeUrl(p.avatarUrl)?`<img src="${safeUrl(p.avatarUrl)}" alt="" referrerpolicy="no-referrer">`:esc(p.emoji);
+const bnAttr=(p,base)=>{const u=safeUrl(p.bannerUrl);return `class="${base} b-${esc(p.banner)}${u?" has-img":""}"${u?` style="--img:url('${u}')"`:""}`};
 const BANNERS=["aurora","stars","neon","stripes"],FX=["spin","pulse","bounce","rainbow"];
 function profFor(h){
-  if(h==="me")return profiles[mode]||{name:"My Channel",handle:"me",bio:"Hello from my fake profile!",emoji:"\u{1F60E}",color:"#ff0033",banner:"aurora",fx:"spin",subs:1234,following:48,likes:5678,link:"",me:true};
+  if(h==="me")return profiles[mode]||{name:"My Channel",handle:"me",bio:"Hello from my fake profile!",emoji:"\u{1F60E}",color:"#ff0033",banner:"aurora",fx:"spin",subs:1234,following:48,likes:5678,link:"",avatarUrl:"",bannerUrl:"",me:true};
   const x=hash(h);return{name:h,handle:String(h).toLowerCase().replace(/\s+/g,""),bio:"Auto-generated profile.",emoji:(h[0]||"?").toUpperCase(),color:`hsl(${x%360} 90% 55%)`,banner:BANNERS[x%4],fx:FX[x%4],subs:x%900000+1000};
 }
 function preview(p,animate){
-  $("pv").innerHTML=`<div class="banner b-${esc(p.banner)}"></div><div class="phead"><div class="avatar fx-${esc(p.fx)}" style="--c:${esc(p.color)}"><span>${esc(p.emoji)}</span></div>
+  $("pv").innerHTML=`<div ${bnAttr(p,"banner")}></div><div class="phead"><div class="avatar fx-${esc(p.fx)}" style="--c:${esc(p.color)}"><span>${avInner(p)}</span></div>
    <div><h2>${esc(p.name)}</h2><p>@${esc(p.handle)} • <b id="cnt">${animate?0:Number(p.subs).toLocaleString()}</b> ${mode==="tt"?"followers":"subscribers"}</p><p style="color:var(--text)">${esc(p.bio)}</p></div></div>`;
   if(animate){const n=Number(p.subs)||0,t0=performance.now();(function f(t){const k=Math.min(1,(t-t0)/1200);const c=$("cnt");if(!c)return;c.textContent=Math.round(n*(1-Math.pow(1-k,3))).toLocaleString();if(k<1)requestAnimationFrame(f)})(t0)}
 }
 let ttTab="videos",ttSort="latest";
 function ttHead(p){
   const n=x=>Number(x||0).toLocaleString();
-  $("pv").innerHTML=`<div class="ttbanner b-${esc(p.banner)}"></div>
-  <div class="tthead"><div class="avatar big fx-${esc(p.fx)}" style="--c:${esc(p.color)}"><span>${esc(p.emoji)}</span></div>
+  $("pv").innerHTML=`<div ${bnAttr(p,"ttbanner")}></div>
+  <div class="tthead"><div class="avatar big fx-${esc(p.fx)}" style="--c:${esc(p.color)}"><span>${avInner(p)}</span></div>
   <div class="ttinfo"><h1>${esc(p.name)} <small>${esc(p.handle)}</small></h1>
   <div class="ttstats"><span><b>${n(p.following)}</b> Following</span><span><b>${n(p.subs)}</b> Followers</span><span><b>${n(p.likes)}</b> Likes</span></div>
-  <div class="ttbtns">${p.me?'<button id="ttedit">Edit profile</button><button>Promote post</button>':'<button class="red" id="ttfollow">Follow</button><button>Message</button>'}<button class="round">&#9881;</button><button class="round">&#10150;</button></div>
+  <div class="ttbtns">${p.me?'<button id="ttedit">Edit profile</button><button>Promote post</button>':'<button class="red" id="ttfollow">Follow</button><button id="ttmsg">Message</button>'}<button class="round">&#9881;</button><button class="round">&#10150;</button></div>
   <p>${esc(p.bio)}</p>${p.link?`<p>${esc(p.link)}</p>`:""}</div></div>`;
 }
 function showTTProfile(h,p){
@@ -307,6 +351,7 @@ function showTTProfile(h,p){
    <div class="ttgrid" id="ttg"></div>
    <div class="explore"><b>Explore more:</b>${items("tt").slice(0,5).map(v=>`<span>${esc(v.title)}</span>`).join("")}</div></div>`;
   ttHead(p);
+  const mb=$("ttmsg");if(mb)mb.onclick=()=>openChat(h);
   const fol=$("ttfollow");if(fol)fol.onclick=()=>{fol.textContent=fol.textContent==="Follow"?"Following":"Follow"};
   const grid=()=>{
     let l=ttTab==="liked"?allItems().filter(v=>likes.has(v.id)):ttTab==="videos"?(p.me?items("tt"):allItems().filter(v=>v.ch===h)):[];
@@ -325,9 +370,11 @@ function showTTProfile(h,p){
    <label>Avatar animation<select id="f_fx">${FX.map(b=>`<option ${b===p.fx?"selected":""}>${b}</option>`).join("")}</select></label>
    <label>Following<input id="f_fol" type="number" min="0" value="${p.following??0}"></label><label>Followers<input id="f_subs" type="number" min="0" value="${p.subs}"></label>
    <label>Likes<input id="f_likes" type="number" min="0" value="${p.likes??0}"></label><label>Link<input id="f_link" value="${esc(p.link||"")}"></label>
+   <label class="wide">Profile picture URL (https://...)<input id="f_av" value="${esc(p.avatarUrl||"")}" placeholder="https://i.imgur.com/....png"></label>
+   <label class="wide">Banner image URL (https://...)<input id="f_bn" value="${esc(p.bannerUrl||"")}" placeholder="https://i.imgur.com/....jpg"></label>
    <label class="wide">Bio<textarea id="f_bio" rows="2">${esc(p.bio)}</textarea></label>
    <div class="wide"><button class="btn pri" id="f_save">Save profile</button></div></div>`;
-  const read=()=>({...p,name:$("f_name").value||"My Name",handle:$("f_handle").value.replace(/[^\w.]/g,"")||"me",emoji:$("f_emoji").value||"\u{1F60E}",color:$("f_color").value,banner:$("f_banner").value,fx:$("f_fx").value,following:+$("f_fol").value||0,subs:+$("f_subs").value||0,likes:+$("f_likes").value||0,link:$("f_link").value,bio:$("f_bio").value});
+  const read=()=>({...p,name:$("f_name").value||"My Name",handle:$("f_handle").value.replace(/[^\w.]/g,"")||"me",emoji:$("f_emoji").value||"\u{1F60E}",color:$("f_color").value,banner:$("f_banner").value,fx:$("f_fx").value,following:+$("f_fol").value||0,subs:+$("f_subs").value||0,likes:+$("f_likes").value||0,link:$("f_link").value,bio:$("f_bio").value,avatarUrl:$("f_av").value.trim(),bannerUrl:$("f_bn").value.trim()});
   $("ttedit").onclick=()=>{$("pf").hidden=!$("pf").hidden};
   $("pf").querySelectorAll("input,select,textarea").forEach(i=>i.oninput=()=>{ttHead(read());$("ttedit").onclick=()=>{$("pf").hidden=!$("pf").hidden}});
   $("f_save").onclick=async()=>{profiles[mode]=read();LS.set("ftprof",profiles);
@@ -338,6 +385,7 @@ function showProfile(h){
   if(mode==="tt")return showTTProfile(h,p);
   $("prof").innerHTML=`<div id="pv" style="padding-top:8px"></div><div id="pf"></div><h3 class="sec">${p.me?"Liked videos":"Videos"}</h3><div class="grid" id="pg"></div>`;
   preview(p,true);
+  if(!p.me){$("pf").innerHTML='<div style="padding:12px 16px"><button class="btn pri" id="ymsg">Message</button></div>';$("ymsg").onclick=()=>openChat(h)}
   if(p.me){
     $("pf").innerHTML=`<div class="form">
      <label>Name<input id="f_name" value="${esc(p.name)}"></label><label>Handle<input id="f_handle" value="${esc(p.handle)}"></label>
@@ -345,9 +393,11 @@ function showProfile(h){
      <label>Animated banner<select id="f_banner">${BANNERS.map(b=>`<option ${b===p.banner?"selected":""}>${b}</option>`).join("")}</select></label>
      <label>Avatar animation<select id="f_fx">${FX.map(b=>`<option ${b===p.fx?"selected":""}>${b}</option>`).join("")}</select></label>
      <label>Subscribers / followers<input id="f_subs" type="number" min="0" value="${p.subs}"></label>
-     <label class="wide">Bio<textarea id="f_bio" rows="2">${esc(p.bio)}</textarea></label>
+     <label class="wide">Profile picture URL (https://...)<input id="f_av" value="${esc(p.avatarUrl||"")}" placeholder="https://i.imgur.com/....png"></label>
+   <label class="wide">Banner image URL (https://...)<input id="f_bn" value="${esc(p.bannerUrl||"")}" placeholder="https://i.imgur.com/....jpg"></label>
+   <label class="wide">Bio<textarea id="f_bio" rows="2">${esc(p.bio)}</textarea></label>
      <div class="wide"><button class="btn pri" id="f_save">Save profile</button></div></div>`;
-    const read=()=>({name:$("f_name").value||"My Channel",handle:$("f_handle").value.replace(/[^\w.]/g,"")||"me",emoji:$("f_emoji").value||"\u{1F60E}",color:$("f_color").value,banner:$("f_banner").value,fx:$("f_fx").value,subs:+$("f_subs").value||0,bio:$("f_bio").value});
+    const read=()=>({name:$("f_name").value||"My Channel",handle:$("f_handle").value.replace(/[^\w.]/g,"")||"me",emoji:$("f_emoji").value||"\u{1F60E}",color:$("f_color").value,banner:$("f_banner").value,fx:$("f_fx").value,subs:+$("f_subs").value||0,bio:$("f_bio").value,avatarUrl:$("f_av").value.trim(),bannerUrl:$("f_bn").value.trim()});
     $("pf").querySelectorAll("input,select,textarea").forEach(i=>i.oninput=()=>preview(read(),false));
     $("f_save").onclick=async()=>{profiles[mode]=read();LS.set("ftprof",profiles);toast("Saved locally");
       if(cfg.repo&&cfg.token){try{await ghPut("profiles.json",profiles,"Update profiles");toast("Saved to GitHub")}catch(e){toast("GitHub save failed ("+e.message+")")}}else toast("Saved locally (add GitHub in settings to sync)")};
@@ -357,6 +407,64 @@ function showProfile(h){
   $("pg").querySelectorAll(".card").forEach(c=>c.onclick=()=>openWatch(c.dataset.id));
 }
 function openProfile(h){tab="prof";document.body.dataset.v="prof";stopAll();$("tabs").querySelectorAll(".chip").forEach(b=>b.classList.toggle("on",b.dataset.t==="prof"));showProfile(h)}
+
+/* ---- Messages (saved in this browser + synced to messages.json on GitHub) ---- */
+let msgs=LS.get("ftmsgs",[]),cur=null,botOn=LS.get("ftbot",true);
+const me=()=>(profiles[mode]&&profiles[mode].handle)||"me";
+const myMsgs=()=>msgs.filter(m=>m.p===mode&&(m.from===me()||m.to===me()));
+const partner=m=>m.from===me()?m.to:m.from;
+const when=t=>{const d=new Date(t);return d.toDateString()===new Date().toDateString()?d.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}):d.toLocaleDateString([],{month:"short",day:"numeric"})+" "+d.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})};
+function addMsg(text,from,to,p){const m={id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),p,from,to,text:text.slice(0,500),t:Date.now()};msgs.push(m);LS.set("ftmsgs",msgs);return m}
+let syncing=false,syncT;
+const queueSync=()=>{clearTimeout(syncT);syncT=setTimeout(syncMsgs,900)};
+async function syncMsgs(){
+  if(!cfg.repo||!cfg.token||syncing)return;syncing=true;
+  try{for(let a=0;a<2;a++){
+    let remote=[];
+    try{remote=(await ghGet("messages.json")).data}catch(e){if(e.message!=="404")throw e}
+    const map=new Map(remote.map(m=>[m.id,m]));let add=0;
+    msgs.forEach(m=>{if(!map.has(m.id)){map.set(m.id,m);add++}});
+    const merged=[...map.values()].sort((x,y)=>x.t-y.t),changed=merged.length!==msgs.length;
+    msgs=merged;LS.set("ftmsgs",msgs);
+    if(add){try{await ghPut("messages.json",merged,"Update messages")}catch(e){if(a===0&&(e.message==="409"||e.message==="422"))continue;throw e}}
+    if(changed&&document.body.dataset.v==="msg"){renderConvs();renderThread()}
+    break}}
+  catch(e){toast("Message sync failed ("+e.message+")")}finally{syncing=false}
+}
+setInterval(()=>{if(document.body.dataset.v==="msg"&&cfg.token)syncMsgs()},12000);
+function convs(){const map=new Map();myMsgs().forEach(m=>{const h=partner(m),c=map.get(h);if(!c||m.t>c.t)map.set(h,m)});return[...map.entries()].sort((a,b)=>b[1].t-a[1].t)}
+function openChat(h){tab="msg";cur=h;go()}
+function showMsgs(){$("mbot").checked=botOn;$("me-h").textContent="@"+me();renderConvs();renderThread();$("mwrap").classList.toggle("chat",!!cur)}
+function renderConvs(){
+  const cs=convs();
+  let html=cs.map(([h,m])=>`<div class="conv ${h===cur?"on":""}" data-h="${esc(h)}"><div class="av2">${esc((h[0]||"?").toUpperCase())}</div><div><b>${esc(h)}</b><small>${m.from===me()?"You: ":""}${esc(m.text)}</small></div></div>`).join("");
+  if(!cs.length){
+    const sug=[...new Set(allItems().map(v=>v.ch).filter(c=>c&&c!=="unknown"&&c!==me()))].slice(0,6);
+    html=`<p style="padding:12px;color:var(--mute);font-size:13px">No chats yet. Start one above or pick someone:</p>`+sug.map(h=>`<div class="conv" data-h="${esc(h)}"><div class="av2">${esc(h[0].toUpperCase())}</div><div><b>${esc(h)}</b></div></div>`).join("");
+  }
+  $("convs").innerHTML=html;
+  $("convs").querySelectorAll(".conv").forEach(c=>c.onclick=()=>{cur=c.dataset.h;showMsgs()});
+}
+function renderThread(){
+  if(!cur){$("mhead").textContent="Select a chat";$("mlog").innerHTML="";$("mform").hidden=true;return}
+  $("mform").hidden=false;
+  $("mhead").innerHTML=`<button class="btn" id="mback">&larr;</button><div class="av2">${esc((cur[0]||"?").toUpperCase())}</div><span>${esc(cur)}</span>`;
+  $("mback").onclick=()=>{cur=null;showMsgs()};
+  const th=myMsgs().filter(m=>partner(m)===cur);
+  $("mlog").innerHTML=th.length?th.map(m=>`<div class="bub ${m.from===me()?"me":""}">${esc(m.text)}<small>${when(m.t)}</small></div>`).join(""):`<p style="color:var(--mute);margin:auto">Say hi to ${esc(cur)}</p>`;
+  $("mlog").scrollTop=$("mlog").scrollHeight;
+}
+const BOT=["haha nice","omg same","tell me more","that's actually so cool","lol","wait really?","I'll check it out!","sounds good to me"];
+function sendMsg(){
+  const t=$("mtext").value.trim();if(!t||!cur)return;
+  const to=cur,p=mode;addMsg(t,me(),to,p);$("mtext").value="";renderConvs();renderThread();queueSync();
+  if(botOn)setTimeout(()=>{addMsg(BOT[Math.random()*BOT.length|0],to,me(),p);if(document.body.dataset.v==="msg"&&mode===p){renderConvs();renderThread()}queueSync()},1200+Math.random()*1500);
+}
+$("msend").onclick=sendMsg;
+$("mtext").onkeydown=e=>{if(e.key==="Enter")sendMsg()};
+$("mbot").onchange=e=>{botOn=e.target.checked;LS.set("ftbot",botOn)};
+$("mgo").onclick=()=>{const h=$("mnew").value.trim().replace(/^@/,"").replace(/[^\w.\- ]/g,"").slice(0,30);if(!h||h===me())return;cur=h;$("mnew").value="";showMsgs()};
+$("mnew").onkeydown=e=>{if(e.key==="Enter")$("mgo").click()};
 
 /* ---- Settings ---- */
 $("gear").onclick=()=>{$("repo").value=cfg.repo;$("branch").value=cfg.branch;$("token").value=cfg.token;$("set").showModal()};
