@@ -1,0 +1,13 @@
+{
+  "yt": {
+    "name": "My Channel",
+    "handle": "me",
+    "emoji": "😎",
+    "color": "#ff0033",
+    "banner": "aurora",
+    "fx": "spin",
+    "subs": 1234,
+    "bio": "Hello from my fake profile!"
+  },
+  "tt": null
+}
