@@ -222,6 +222,7 @@ body.tt .bar{display:block}.slide.ttv .bar{display:none}
 .nav{position:absolute;right:22px;top:calc(50% - 150px);display:flex;flex-direction:column;gap:14px;margin:0;z-index:5}
 .nav button{width:56px;height:56px;border-radius:50%;background:#2a2a2a;color:#fff;font-size:24px;border:0;cursor:pointer}
 @media (max-width:900px){#side{position:fixed;z-index:20;top:0;bottom:0;left:0;box-shadow:0 0 24px #000a}.create,.ask,.mic{display:none}.info{left:14px;bottom:80px;max-width:calc(100% - 100px)}}
+.ghstat{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 16px;background:#1f3a1f;color:#fff;font-size:13px}.ghstat.bad{background:#5a1a1a}.ghstat[hidden]{display:none}.ghstat .btn{padding:4px 10px;font-size:12px}
 @keyframes shift{50%{background-position:100% 50%}}
 @keyframes twinkle{from{filter:brightness(.7)}to{filter:brightness(1.5)}}
 @keyframes grid{to{background-position:30px 30px}}
@@ -247,6 +248,7 @@ body.tt .bar{display:block}.slide.ttv .bar{display:none}
     <div class="meav" id="meav"></div></div>
 </header>
 <div id="filewarn" hidden style="background:#b00020;color:#fff;padding:8px 16px;font-size:13px">Opened from a file: YouTube shows Error 153 this way. Host it on GitHub Pages (name it index.html) or run a local server, then videos will play.</div>
+<div id="ghstat" hidden></div>
 <div class="chips" id="tabs"></div>
 <div id="yt"><div class="chips" id="chips"></div><main class="grid" id="grid"></main></div>
 <div id="tt"><div class="ttmain"><div class="feed" id="feed"></div><div class="nav"><button id="up">&#8963;</button><button id="down">&#8964;</button></div></div></div>
@@ -299,7 +301,8 @@ const BASE=[
  ["mN0zPOpADL4","Agent 327: Operation Barbershop","Comedy"],["SkVqJ1SGeL0","Caminandes: Llama Drama","Comedy"],
  ["UXqq0ZvbOnk","Charge","Sci-Fi"],["PVGeM40dABA","Coffee Run","Comedy"],["_cMxraX_5RE","Sprite Fright","Comedy"]
 ].map(([id,title,cat])=>dec({id,title,cat,ch:"Blender",p:"yt",k:"video"}));
-let scraped=[],cfg=LS.get("ftcfg",{repo:"",branch:"main",token:""}),profiles=LS.get("ftprof",{yt:null,tt:null}),likes=new Set(LS.get("ftlikes",[]));
+let scraped=[],cfg=Object.assign({repo:"",branch:"main",token:""},LS.get("ftcfg",{})),profiles=LS.get("ftprof",{yt:null,tt:null}),likes=new Set(LS.get("ftlikes",[]));
+if(!cfg.repo)cfg.repo="piggythepro89967-maker/FakeYtandTiktok";
 const shuffle=a=>{const r=[...a];for(let i=r.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[r[i],r[j]]=[r[j],r[i]]}return r};
 let order={};
 const items=t=>{
@@ -313,14 +316,40 @@ const allItems=()=>[...scraped,...BASE];
 /* ---- GitHub ---- */
 const api=p=>`https://api.github.com/repos/${cfg.repo}/contents/${p}`;
 const hdr=()=>({Accept:"application/vnd.github+json",...(cfg.token?{Authorization:"Bearer "+cfg.token}:{})});
-async function ghGet(p){const r=await fetch(api(p)+"?ref="+encodeURIComponent(cfg.branch),{headers:hdr()});if(!r.ok)throw new Error(r.status);const j=await r.json();return{sha:j.sha,data:JSON.parse(decodeURIComponent(escape(atob(j.content.replace(/\n/g,"")))))}}
+async function ghGet(p){
+  const u=api(p)+"?ref="+encodeURIComponent(cfg.branch||"main"),r=await fetch(u,{headers:hdr()});if(!r.ok)throw new Error(r.status);
+  const j=await r.json();let txt;
+  if(j.content)txt=decodeURIComponent(escape(atob(j.content.replace(/\n/g,""))));
+  else{const r2=await fetch(u,{headers:{...hdr(),Accept:"application/vnd.github.raw+json"}});if(!r2.ok)throw new Error(r2.status);txt=await r2.text()}
+  return{sha:j.sha,data:JSON.parse(txt)}
+}
 async function ghPut(p,obj,msg){let sha;try{sha=(await ghGet(p)).sha}catch(_){}
   const r=await fetch(api(p),{method:"PUT",headers:{...hdr(),"Content-Type":"application/json"},body:JSON.stringify({message:msg,branch:cfg.branch,content:btoa(unescape(encodeURIComponent(JSON.stringify(obj,null,2)))),...(sha?{sha}:{})})});
   if(!r.ok)throw new Error(r.status)}
+function stat(msg,bad){
+  const e=$("ghstat");clearTimeout(stat.t);e.hidden=!msg;if(!msg)return;
+  e.className="ghstat"+(bad?" bad":"");
+  e.innerHTML=`<span>${esc(msg)}</span><button class="btn" id="ghretry">Retry</button><button class="btn" id="ghset">GitHub settings</button>`;
+  $("ghretry").onclick=loadRemote;$("ghset").onclick=()=>$("gear").click();
+  if(!bad)stat.t=setTimeout(()=>{e.hidden=true},6000);
+}
+async function readJson(p){
+  if(cfg.token){try{return(await ghGet(p)).data}catch(e){if(e.message==="404")throw e}}
+  const r=await fetch(`https://raw.githubusercontent.com/${cfg.repo}/${encodeURIComponent(cfg.branch||"main")}/${p}?t=${Date.now()}`,{cache:"no-store"});
+  if(!r.ok)throw new Error(r.status);return r.json();
+}
+const why=c=>c==="404"?"videos.json wasn't found in that repo/branch. Check the repo name, that it's public (or add a token), and that the extension has sent videos.":c==="403"||c==="429"?"GitHub rate limit hit. Add your token in settings, then Retry.":c==="401"?"The token is wrong or expired.":"Couldn't reach GitHub ("+c+").";
 async function loadRemote(){
-  if(!cfg.repo)return;
-  try{scraped=(await ghGet("videos.json")).data.map(v=>dec({...v,cat:v.p==="tt"?"TikTok":v.k==="short"?"Shorts":"Scraped"}));toast(`Loaded ${scraped.length} scraped videos`)}catch(e){toast("No videos.json yet ("+e.message+")")}
-  try{const r=(await ghGet("profiles.json")).data;profiles={...profiles,...r};LS.set("ftprof",profiles)}catch(_){}
+  if(!cfg.repo){stat("Add your GitHub repo in the gear settings to load your scraped videos.",true);return}
+  stat("Loading videos from GitHub...");
+  try{
+    const data=await readJson("videos.json");
+    const ok=(Array.isArray(data)?data:[]).filter(v=>v&&typeof v.id==="string"&&/^[\w-]{6,}$/.test(v.id)&&(v.p==="yt"||v.p==="tt"));
+    scraped=ok.map(v=>dec({...v,cat:v.p==="tt"?"TikTok":v.k==="short"?"Shorts":"Scraped"}));
+    const n=(f)=>scraped.filter(f).length;
+    stat(ok.length?`Loaded ${ok.length} videos from GitHub: ${n(v=>v.p==="yt"&&v.k==="video")} videos, ${n(v=>v.k==="short")} Shorts, ${n(v=>v.p==="tt")} TikToks.`:"videos.json is empty. Browse YouTube with the extension first.",!ok.length);
+  }catch(e){stat(why(e.message),true)}
+  try{const r=await readJson("profiles.json");if(r&&typeof r==="object"){profiles={...profiles,...r};LS.set("ftprof",profiles)}}catch(_){}
   go();syncMsgs();
 }
 
