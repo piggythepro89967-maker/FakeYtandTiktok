@@ -92,7 +92,8 @@
     "k": "video",
     "id": "622TSCfjwWU",
     "title": "When VR Chat Players Realize I Put Them On YouTube",
-    "ch": "ProximityChat"
+    "ch": "ProximityChat",
+    "av": "https://yt3.googleusercontent.com/EQaC7yL3NMJH-KnBrjlydKwHFYEyWDySzDIdkrTjVvzZsb9T5x3X6DImjypiFWqxoLgTN42Jrw=s900-c-k-c0x00ffffff-no-rj"
   },
   {
     "p": "yt",
@@ -3175,7 +3176,8 @@
     "k": "video",
     "id": "66cGFMsEqCQ",
     "title": "Spoken For - JJS Emote OST",
-    "ch": "unknown"
+    "ch": "Jujutsu Shenanigans OST",
+    "av": "https://yt3.googleusercontent.com/05exMdUBpF3Wo-Um6WLhRvG4nSaX_J4Snm1MYTa5q9S-q1VKnn90wH7DsHVrWhRqgfYzdkhLtw=s900-c-k-c0x00ffffff-no-rj"
   },
   {
     "p": "yt",
@@ -5275,7 +5277,7 @@
     "k": "video",
     "id": "6LfKupHFldM",
     "title": "Lil Peep 24/7 Station",
-    "ch": "unknown"
+    "ch": "Lil Peep"
   },
   {
     "p": "yt",
@@ -9655,6 +9657,34 @@
     "k": "video",
     "id": "ijoOYzrHv8g",
     "title": "Can You Spend $1 TRILLION Robux?",
+    "ch": "unknown"
+  },
+  {
+    "p": "yt",
+    "k": "video",
+    "id": "Ec58TX-A9Ps",
+    "title": "scp not so secret lobotomy - scpsl funny moments",
+    "ch": "unknown"
+  },
+  {
+    "p": "yt",
+    "k": "video",
+    "id": "LvYL8u4p-aM",
+    "title": "YouTube Channel Link: Spoken For ft. Kasane Teto",
+    "ch": "unknown"
+  },
+  {
+    "p": "yt",
+    "k": "video",
+    "id": "Yoy8elp9s3c",
+    "title": "@IShowSpeed BARELY Escaped Natural Disasters #new #trending #streamer",
+    "ch": "unknown"
+  },
+  {
+    "p": "yt",
+    "k": "video",
+    "id": "m4F00pOUdNE",
+    "title": "REACTING TO SWIFT CHEATING...(he is legit!!!)",
     "ch": "unknown"
   }
 ]
